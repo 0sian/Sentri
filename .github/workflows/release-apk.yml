@@ -4,6 +4,13 @@ on:
   push:
     tags:
       - "v*"
+  # Run by hand from the Actions tab to attach an APK to a tag that already exists.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to attach the APK to"
+        required: true
+        default: "v1.2.0"
 
 permissions:
   contents: write
@@ -41,16 +48,27 @@ jobs:
           -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD"
           -Pandroid.injected.signing.key.alias="$KEY_ALIAS"
           -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
+      - name: Check the tag matches the app version
+        env:
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          version=$(grep -m1 'versionName' android/app/build.gradle.kts | sed -E 's/.*"([^"]+)".*/\1/')
+          test "v$version" = "$TAG" || { echo "Tag $TAG does not match the app version v$version"; exit 1; }
       - name: Check the signature
         run: |
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs android/app/build/outputs/apk/release/app-release.apk
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
-          apk="$RUNNER_TEMP/Sentri-$GITHUB_REF_NAME.apk"
+          apk="$RUNNER_TEMP/Sentri-$TAG.apk"
           cp android/app/build/outputs/apk/release/app-release.apk "$apk"
-          gh release create "$GITHUB_REF_NAME" "$apk" \
-            --title "Sentri $GITHUB_REF_NAME" \
-            --generate-notes \
+          notes="Signed release APK."
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            notes="Signed release APK, built from commit $GITHUB_SHA. The Android sources are the same as at this tag."
+          fi
+          gh release create "$TAG" "$apk" \
+            --title "Sentri $TAG" \
+            --notes "$notes" \
             --verify-tag
