@@ -21,19 +21,34 @@ object Wol {
         return out
     }
 
-    /** Blocking: call off the main thread. Sends to the LAN broadcast address on ports 9 and 7. */
-    fun send(mac: String): Boolean {
+    /** Port `daemon/tools/wol_relay.py` listens on unless told otherwise. */
+    const val RELAY_PORT = 40009
+
+    /** "host" or "host:port" -> host and port, or null if blank or malformed. */
+    fun parseRelay(relay: String): Pair<String, Int>? {
+        val parts = relay.trim().split(':')
+        if (parts.size > 2 || parts[0].isBlank()) return null
+        val port = if (parts.size == 1) RELAY_PORT else parts[1].toIntOrNull()?.takeIf { it in 1..65535 } ?: return null
+        return parts[0] to port
+    }
+
+    /**
+     * Blocking: call off the main thread. Sends to the LAN broadcast address on ports 9 and 7, and to the
+     * relay if there is one. Broadcasts don't cross a VPN, so away from home only the relay can wake the PC.
+     * True if anything was sent; UDP can't tell us whether it arrived.
+     */
+    fun send(mac: String, relay: String = ""): Boolean {
         val bytes = parseMac(mac) ?: return false
         val packet = magicPacket(bytes)
-        return try {
-            DatagramSocket().use { s ->
-                s.broadcast = true
-                val addr = InetAddress.getByName("255.255.255.255")
-                for (port in intArrayOf(9, 7)) s.send(DatagramPacket(packet, packet.size, addr, port))
-            }
-            true
-        } catch (e: Exception) {
-            false
-        }
+        val targets = listOf("255.255.255.255" to 9, "255.255.255.255" to 7) + listOfNotNull(parseRelay(relay))
+        // each on its own: on mobile data the broadcast can fail, and the relay must still be tried
+        return targets.map { (host, port) ->
+            runCatching {
+                DatagramSocket().use { s ->
+                    s.broadcast = true
+                    s.send(DatagramPacket(packet, packet.size, InetAddress.getByName(host), port))
+                }
+            }.isSuccess
+        }.any { it }
     }
 }

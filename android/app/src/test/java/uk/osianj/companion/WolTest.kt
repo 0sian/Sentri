@@ -22,4 +22,11 @@ class WolTest {
         for (i in 0 until 6) assertEquals(0xFF.toByte(), p[i])
         for (r in 0 until 16) for (i in 0 until 6) assertEquals(mac[i], p[6 + r * 6 + i])
     }
+
+    @Test fun relayAddress() {
+        assertEquals("100.64.0.10" to Wol.RELAY_PORT, Wol.parseRelay(" 100.64.0.10 "))
+        assertEquals("homelab" to 5000, Wol.parseRelay("homelab:5000"))
+        for (bad in listOf("", " ", ":9", "homelab:", "homelab:x", "homelab:0", "homelab:70000", "a:1:2"))
+            assertNull(bad, Wol.parseRelay(bad))
+    }
 }

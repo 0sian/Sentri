@@ -66,6 +66,13 @@ fun SettingsScreen(vm: CompanionViewModel, onDone: () -> Unit) {
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
         )
         OutlinedTextField(
+            value = vm.awayHost, onValueChange = { vm.awayHost = it },
+            label = { Text("Away address (optional)") }, placeholder = { Text("100.64.0.20") },
+            supportingText = { Text("Your PC's Tailscale or VPN address, tried when the one above doesn't answer") },
+            singleLine = true, modifier = Modifier.fillMaxWidth(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+        )
+        OutlinedTextField(
             value = vm.port, onValueChange = { vm.port = it.filter(Char::isDigit) },
             label = { Text("Port") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -82,10 +89,21 @@ fun SettingsScreen(vm: CompanionViewModel, onDone: () -> Unit) {
                 }
             },
         )
+        val relayOk = vm.wakeRelay.isBlank() || Wol.parseRelay(vm.wakeRelay) != null
+        OutlinedTextField(
+            value = vm.wakeRelay, onValueChange = { vm.wakeRelay = it },
+            label = { Text("Wake relay (optional)") }, placeholder = { Text("100.64.0.10") },
+            supportingText = {
+                Text(if (relayOk) "An always-on machine at home that passes on Wake PC when you're away" else "Use an address, or address:port")
+            },
+            isError = !relayOk,
+            singleLine = true, modifier = Modifier.fillMaxWidth(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Button(
                 onClick = { vm.saveAndConnect(); onDone() },
-                enabled = vm.host.isNotBlank() && vm.token.isNotBlank(),
+                enabled = vm.host.isNotBlank() && vm.token.isNotBlank() && relayOk,
                 colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Ink),
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.height(50.dp),

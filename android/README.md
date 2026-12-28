@@ -18,6 +18,7 @@ APKs signed with a different key cannot be installed over each other without uni
 
 ## Layout (app/src/main/java/uk/osianj/companion)
 - `Link.kt`: WebSocket, auth, reconnect, ping/RTT, capability handshake, `reconnect()`
+- `HostRing.kt`: which of the PC's addresses (home, away) to try next
 - `CompanionViewModel.kt`: prefs + app state (connection, chat, voice, computer-use, guide, saved spend)
 - `MainActivity.kt`: top bar, burger menu, screens (Companion, Controller, Settings)
 - `ControllerScreen.kt`: trackpad gestures, typing, key strip, shortcuts, media

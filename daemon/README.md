@@ -141,3 +141,6 @@ api = "/api/4"        # "/api/3" if the homelab runs Glances 3
 - The phone's Wake PC button appears only once Wake-on-LAN is enabled on the wired NIC:
   `nmcli c modify "Wired connection 1" 802-3-ethernet.wake-on-lan magic`, reconnect, and enable
   wake-on-LAN / "Resume by PCI-E" (and disable ErP) in the BIOS.
+- Wake PC is a LAN broadcast, which doesn't cross Tailscale or WireGuard. To use it away from home, run
+  `tools/wol_relay.py --mac <PC MAC> --broadcast <LAN broadcast address>` on an always-on machine at home, let UDP
+  40009 in from the VPN only, and put that machine's VPN address in the app under "Wake relay".

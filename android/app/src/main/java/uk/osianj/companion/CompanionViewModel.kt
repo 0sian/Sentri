@@ -25,8 +25,10 @@ class CompanionViewModel(app: Application) : AndroidViewModel(app) {
     val link = Link(viewModelScope)
 
     var host by mutableStateOf(prefs.getString("host", "") ?: "")
+    var awayHost by mutableStateOf(prefs.getString("away_host", "") ?: "")
     var port by mutableStateOf(prefs.getString("port", "8765") ?: "8765")
     var token by mutableStateOf(prefs.getString("token", "") ?: "")
+    var wakeRelay by mutableStateOf(prefs.getString("wake_relay", "") ?: "")
     var sensitivity by mutableFloatStateOf(prefs.getFloat("sens", 1.5f))
     var naturalScroll by mutableStateOf(prefs.getBoolean("natural", true))
     var volumeKeys by mutableStateOf(prefs.getBoolean("volkeys", false))
@@ -269,15 +271,18 @@ class CompanionViewModel(app: Application) : AndroidViewModel(app) {
     /** Throw away unsaved edits to the connection fields. */
     fun revertConnection() {
         host = prefs.getString("host", "") ?: ""
+        awayHost = prefs.getString("away_host", "") ?: ""
         port = prefs.getString("port", "8765") ?: "8765"
         token = prefs.getString("token", "") ?: ""
+        wakeRelay = prefs.getString("wake_relay", "") ?: ""
     }
 
     /** Send a Wake-on-LAN packet, then try to connect once the PC has had time to boot. */
     fun wakePc() {
         val mac = pcMac ?: return
+        val relay = wakeRelay
         viewModelScope.launch {
-            val ok = withContext(Dispatchers.IO) { Wol.send(mac) }
+            val ok = withContext(Dispatchers.IO) { Wol.send(mac, relay) }
             wakeNote = if (ok) "Wake signal sent · reconnecting soon" else "Couldn't send the wake signal"
             if (ok) {
                 delay(20_000)
@@ -290,10 +295,13 @@ class CompanionViewModel(app: Application) : AndroidViewModel(app) {
 
     fun saveAndConnect() {
         host = host.trim()
+        awayHost = awayHost.trim()
         port = port.trim()
         token = token.trim()
+        wakeRelay = wakeRelay.trim()
         prefs.edit()
             .putString("host", host).putString("port", port).putString("token", token)
+            .putString("away_host", awayHost).putString("wake_relay", wakeRelay)
             .putFloat("sens", sensitivity)
             .putBoolean("natural", naturalScroll).putBoolean("volkeys", volumeKeys)
             .putInt("char2_color", charColor).putInt("char2_shape", charShape)
@@ -315,7 +323,7 @@ class CompanionViewModel(app: Application) : AndroidViewModel(app) {
 
     fun connect() {
         if (!isPaired) return
-        link.connect(host, port.toIntOrNull() ?: 8765, token)
+        link.connect(listOf(host, awayHost), port.toIntOrNull() ?: 8765, token)
     }
 
     fun onForeground() {

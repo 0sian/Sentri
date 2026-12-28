@@ -68,7 +68,7 @@ class Link(private val scope: CoroutineScope) {
     @Volatile private var ws: WebSocket? = null
     private var wantConnected = false
     private var attempt = 0
-    private var host = ""
+    private val hosts = HostRing()
     private var port = 8765
     private var token = ""
 
@@ -77,8 +77,9 @@ class Link(private val scope: CoroutineScope) {
         const val POLICY = 1008
     }
 
-    fun connect(host: String, port: Int, token: String) {
-        this.host = host
+    /** [addresses]: where the PC might be, tried in turn until one answers. */
+    fun connect(addresses: List<String>, port: Int, token: String) {
+        hosts.set(addresses)
         this.port = port
         this.token = token
         wantConnected = true
@@ -130,6 +131,7 @@ class Link(private val scope: CoroutineScope) {
         ws = null
         old?.cancel()
         _state.value = State.Connecting
+        val host = hosts.current
         val request = try {
             Request.Builder().url("http://$host:$port").build() // OkHttp upgrades via newWebSocket
         } catch (e: IllegalArgumentException) {
@@ -149,6 +151,7 @@ class Link(private val scope: CoroutineScope) {
                     )
                     "ok" -> {
                         attempt = 0
+                        hosts.worked()
                         val arr = m.optJSONArray("caps")
                         _caps.value = if (arr == null) emptySet()
                         else (0 until arr.length()).map { arr.optString(it) }.toSet()
@@ -215,9 +218,14 @@ class Link(private val scope: CoroutineScope) {
         stopPing()
         if (!wantConnected) return
         val failed = ws
-        _state.value = State.Failed(reason, true)
-        attempt++
-        val wait = minOf(5000L, 700L * attempt)
+        val wait = if (hosts.failed()) {
+            _state.value = State.Failed(reason, true)
+            attempt++
+            minOf(5000L, 700L * attempt)
+        } else {
+            _state.value = State.Connecting // another address to try straight away
+            0L
+        }
         scope.launch {
             delay(wait)
             if (wantConnected && ws === failed) open()
